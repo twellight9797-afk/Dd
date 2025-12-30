@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>May Pinky Store - Multi Voucher</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root { --pink-main: #ff85c0; --pink-dark: #eb2f96; --bg: #fff0f6; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); padding: 10px; margin: 0; }
+        .card { background: white; padding: 15px; border-radius: 20px; margin-bottom: 15px; box-shadow: 0 4px 15px rgba(235,47,150,0.1); border: 1px solid #ffd6e7; }
+        h2 { color: var(--pink-dark); text-align: center; margin: 0 0 10px 0; font-size: 1.2rem; }
+        input, textarea { width: 100%; padding: 12px; margin: 5px 0; border-radius: 12px; border: 1px solid #ffd6e7; box-sizing: border-box; outline: none; font-size: 14px; }
+        .btn-add { width: 100%; padding: 14px; background: linear-gradient(135deg, var(--pink-main), var(--pink-dark)); color: white; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; margin-top: 5px; }
+        
+        /* Voucher UI */
+        #voucherModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; overflow-y: auto; padding: 20px 10px; }
+        .voucher-box { background: white; width: 100%; max-width: 360px; margin: 0 auto; border-radius: 15px; overflow: hidden; }
+        #photoArea { background: white; padding: 30px 20px; border: 5px solid var(--bg); }
+        .shop-name { font-size: 26px; color: var(--pink-dark); font-weight: bold; text-align: center; margin: 0; }
+        .customer-info { font-size: 14px; background: #fff9fb; padding: 12px; border-radius: 10px; margin: 15px 0; border-left: 5px solid var(--pink-main); line-height: 1.8; }
+        .v-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+        .v-table td { padding: 10px 5px; font-size: 15px; border-bottom: 1px solid #f0f0f0; }
+        .total-row { display: flex; justify-content: space-between; padding: 5px 0; font-size: 16px; }
+        .grand-total { border-top: 2px solid var(--pink-main); margin-top: 10px; padding-top: 10px; font-weight: bold; font-size: 20px; color: var(--pink-dark); }
+        
+        .result-img-box { text-align: center; padding: 15px; background: #f0f0f0; display: none; }
+        .result-img-box img { width: 100%; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <h2>🌸 May Pinky Store 🌸</h2>
+        <p style="text-align:center; font-size:12px; color:#888; margin-top:-10px;">Lashio City</p>
+        
+        <h3 style="font-size: 15px; color: var(--pink-dark);">📝 ဘောင်ချာအသစ်ထုတ်ရန်</h3>
+        <input type="text" id="v_cName" placeholder="ဝယ်သူအမည်">
+        <input type="text" id="v_cPhone" placeholder="ဖုန်းနံပါတ်">
+        <textarea id="v_cAddr" placeholder="ပို့ဆောင်ရမည့်လိပ်စာ" rows="2"></textarea>
+        <input type="text" id="v_pName" placeholder="ပစ္စည်းအမျိုးအမည်">
+        <div style="display:flex; gap:5px;">
+            <input type="number" id="v_pPrice" placeholder="ဈေးနှုန်း">
+            <input type="number" id="v_pQty" placeholder="ခုရေ" value="1">
+        </div>
+        <input type="number" id="v_deli" placeholder="Deli ခ (ရှိလျှင်ထည့်ပါ)">
+        <button class="btn-add" onclick="generateVoucher()">📸 ဘောင်ချာပုံထုတ်မည်</button>
+    </div>
+
+    <div class="card">
+        <h3 style="font-size: 15px; color: #888;">📦 ပစ္စည်းလက်ကျန်မှတ်ရန် (Stock)</h3>
+        <input type="text" id="stockName" placeholder="အင်္ကျီအမည်">
+        <input type="number" id="stockQty" placeholder="အရေအတွက်">
+        <button class="btn-add" style="background: #3498db;" onclick="addStock()">Stock သွင်းမည်</button>
+    </div>
+</div>
+
+<div id="voucherModal">
+    <div class="voucher-box">
+        <div id="photoArea">
+            <div class="shop-name">🌸 May Pinky Store 🌸</div>
+            <div style="text-align:center; font-size:12px; color:#666; margin-bottom:15px;">လားရှိုးမြို့ (Lashio)</div>
+
+            <div class="customer-info">
+                <b>ဝယ်သူ:</b> <span id="out_name"></span><br>
+                <b>ဖုန်း:</b> <span id="out_phone"></span><br>
+                <b>လိပ်စာ:</b> <span id="out_addr"></span>
+            </div>
+
+            <table class="v-table">
+                <tr style="border-bottom: 2px solid var(--pink-main); font-weight: bold; font-size: 12px; color: #777;">
+                    <td>အမျိုးအမည်</td>
+                    <td style="text-align:right;">သင့်ငွေ</td>
+                </tr>
+                <tr>
+                    <td><span id="out_item"></span><br><small id="out_price_qty"></small></td>
+                    <td style="text-align:right;"><span id="out_subtotal"></span> Ks</td>
+                </tr>
+            </table>
+
+            <div class="total-row"><span>Deli ခ:</span> <span id="out_deli">0</span> Ks</div>
+            <div class="total-row grand-total">
+                <span>စုစုပေါင်း:</span>
+                <span><span id="out_final"></span> Ks</span>
+            </div>
+            <p style="text-align:center; font-size:11px; margin-top:30px; color:#aaa; border-top:1px solid #eee; padding-top:10px;">ဝယ်ယူအားပေးမှုကို ကျေးဇူးတင်ပါသည် 🌸</p>
+        </div>
+
+        <div id="resultImgBox" class="result-img-box">
+            <p style="color:#e67e22; font-weight:bold; font-size:13px;">ပုံကိုဖိပြီး Save Image နှိပ်ပါ 📸</p>
+            <div id="finalImageContainer"></div>
+            <button class="btn-add" style="background:#888; margin-top:10px;" onclick="location.reload()">နောက်တစ်ခုပြန်ထုတ်မည်</button>
+        </div>
+
+        <div id="controlBtns" style="padding:15px; display:flex; gap:10px;">
+            <button class="btn-add" onclick="takeScreenshot()">📸 ပုံအဖြစ်ပြောင်းမည်</button>
+            <button class="btn-add" style="background:#888;" onclick="document.getElementById('voucherModal').style.display='none'">ပိတ်မည်</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    function generateVoucher() {
+        const name = document.getElementById('v_cName').value;
+        const price = parseFloat(document.getElementById('v_pPrice').value);
+        const qty = parseInt(document.getElementById('v_pQty').value);
+        const deli = parseFloat(document.getElementById('v_deli').value) || 0;
+
+        if(!name || !price) return alert("အမည်နှင့် ဈေးနှုန်း ဖြည့်ပါ");
+
+        document.getElementById('out_name').innerText = name;
+        document.getElementById('out_phone').innerText = document.getElementById('v_cPhone').value || "-";
+        document.getElementById('out_addr').innerText = document.getElementById('v_cAddr').value || "Lashio";
+        document.getElementById('out_item').innerText = document.getElementById('v_pName').value || "အထည်";
+        document.getElementById('out_price_qty').innerText = price.toLocaleString() + " x " + qty;
+        
+        const subtotal = price * qty;
+        document.getElementById('out_subtotal').innerText = subtotal.toLocaleString();
+        document.getElementById('out_deli').innerText = deli.toLocaleString();
+        document.getElementById('out_final').innerText = (subtotal + deli).toLocaleString();
+
+        document.getElementById('voucherModal').style.display = 'block';
+        document.getElementById('photoArea').style.display = 'block';
+        document.getElementById('resultImgBox').style.display = 'none';
+        document.getElementById('controlBtns').style.display = 'flex';
+    }
+
+    function takeScreenshot() {
+        const area = document.getElementById('photoArea');
+        html2canvas(area, { scale: 3 }).then(canvas => {
+            const imgData = canvas.toDataURL('image/png');
+            const imgElement = document.createElement('img');
+            imgElement.src = imgData;
+            
+            document.getElementById('finalImageContainer').innerHTML = "";
+            document.getElementById('finalImageContainer').appendChild(imgElement);
+            
+            document.getElementById('photoArea').style.display = 'none';
+            document.getElementById('controlBtns').style.display = 'none';
+            document.getElementById('resultImgBox').style.display = 'block';
+        });
+    }
+
+    function addStock() {
+        alert("Stock မှတ်တမ်းကို လက်ကျန်စာရင်းထဲတွင် သိမ်းဆည်းလိုက်ပါပြီ (နမူနာ)");
+    }
+</script>
+
+</body>
+</html>
